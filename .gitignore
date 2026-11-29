@@ -1,0 +1,7 @@
+511/
+__pycache__
+gtfs/routes.txt
+gtfs/stop_areas.txt
+gtfs/stops.txt
+gtfs/stop_times.txt
+gtfs/trips.txt

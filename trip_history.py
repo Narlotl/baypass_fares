@@ -3,7 +3,6 @@ import pandas as pd
 from select_single_rides import single_ride_df, fare_products_df
 from agency_map import agency_map
 from datetime import datetime
-from clipper import history_df
 
 stops_df = pd.read_csv('stops.csv')
 stops_df.stop_name = stops_df.stop_name.str.lower().fillna('')
@@ -87,6 +86,7 @@ def get_fare(stop1, stop2, start_time, end_time, agency):
     agency = agency_map[agency]
 
     amount = 0
+    discounts = 0
     uncertain = False
 
     if stop1 == stop2 and agency == 'BA':
@@ -109,6 +109,7 @@ def get_fare(stop1, stop2, start_time, end_time, agency):
             fare_products = pairs.merge(fare_rules_df, left_on=['base64_url', 'area_id_x', 'area_id_y', 'network_id_x'], right_on=['base64_url', 'from_area_id', 'to_area_id', 'network_id'])
             costs = fare_products.merge(single_ride_df, on='fare_product_id')
             cost = costs.iloc[0]
+            amount = cost.amount
 
             # Apply transfer discounts
             delta_time = start_time - previous_start_time
@@ -119,12 +120,12 @@ def get_fare(stop1, stop2, start_time, end_time, agency):
             previous_leg_id = costs.leg_group_id.iloc[0]
             previous_start_time = start_time
 
-            amount = cost.amount - sum(transfers.amount)
+
+            discounts = sum(transfers.amount)
             if delta_time <= 7200:
                 # Apply Clipper transfer discount
-                amount -= 2.85
-    amount = max(0, amount)
-    return pd.Series([stop1, stop2, start_time, agency_name, amount, uncertain], index=['start', 'end', 'time', 'agency', 'amount', 'uncertain'])
+                discounts += 2.85
+    return pd.Series([stop1, stop2, start_time, agency_name, amount, discounts, uncertain], index=['start', 'end', 'time', 'agency', 'amount', 'discounts', 'uncertain'])
 
 def get_fare_series(series):
     return get_fare(series['START LOCATION'], series['END LOCATION'], parse_time(series['START DATE/TIME']), parse_time(series['END DATE/TIME']), series['OPERATOR'])
@@ -141,10 +142,5 @@ def parse_time(time):
         int(time[17:]),
     ).timestamp()
 
-history_df = history_df.apply(get_fare_series, axis=1)
-print('Calculated total fare: $' + f'{history_df.amount.sum():.2f}')
-print('The following trips have an uncertain fare value:')
-history_df.loc[history_df.uncertain].apply(lambda trip:
-    print(f'Trip on {datetime.fromtimestamp(trip.time).strftime("%a %-m/%-d/%Y, %-I:%M %p")} on {trip.agency} from {trip.start} to {'unknown' if trip.end == "nan" else trip.end} - ${trip.amount:.2f}'),
-    axis=1
-)
+def process_history(history_df):
+    return history_df.apply(get_fare_series, axis=1)

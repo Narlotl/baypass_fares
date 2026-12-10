@@ -62,19 +62,31 @@ months = {
     '12': 'December',
 }
 
+def logout(cookies):
+        post('https://www.clippercard.com/logout', data={ '${_csrf.parameterName}': '${_csrf.token}' }, cookies=cookies)
+
 def get_history(email, password):
     # Get CSRF token and session cookies
     login_get = get('https://www.clippercard.com/web-login')
     if login_get.status_code != 200:
+        logout(login_get.cookies)
         return (502, 'Could not access Clipper login.')
     index = login_get.text.index('_csrf') + 14
     csrf_token = login_get.text[index:login_get.text.index('"', index)]
 
     session = auth(csrf_token, login_get.cookies, email, password)
     if not session:
+        logout(login_get.cookies)
         return (403, 'Invalid Clipper Credentials.')
+
+    # Update cookies with logged in session
+    cookies = login_get.cookies
+    for cookie in session.cookies:
+        cookies.set_cookie(cookie)
+
     card = get_baypass_card(session.text)
     if not card:
+        logout(login_get.cookies)
         return (403, 'No BayPass found on Clipper account.')
 
     # Get history until there is no more left
@@ -88,8 +100,7 @@ def get_history(email, password):
         fetched_df = download_csv(csrf_token, login_get.cookies, start_date, end_date, card)
         dfs.append(fetched_df)
 
-    # Logout
-    post('https://www.clippercard.com/logout', data={ '${_csrf.parameterName}': '${_csrf.token}' }, cookies=login_get.cookies)
+    logout(login_get.cookies)
     del login_get
     del card
 

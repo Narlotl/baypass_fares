@@ -14,6 +14,8 @@ routes_df = pd.read_csv('routes.csv').astype(str)
 route_long_name_pattern = '/|-|:'
 
 def string_contains_in_order(string, search):
+    string = str(string)
+    search = str(search)
     if string == 'nan' or search == 'nan':
         return False
     # Returns whether string contains all characters of search in order
@@ -128,7 +130,7 @@ def get_fare(stop1, stop2, start_time, end_time, agency):
     return pd.Series([stop1, stop2, start_time, agency_name, amount, discounts, uncertain], index=['start', 'end', 'time', 'agency', 'amount', 'discounts', 'uncertain'])
 
 def get_fare_series(series):
-    return get_fare(series['START LOCATION'], series['END LOCATION'], parse_time(series['START DATE/TIME']), parse_time(series['END DATE/TIME']), series['OPERATOR'])
+    return get_fare(str(series['START LOCATION']), str(series['END LOCATION']), parse_time(str(series['START DATE/TIME'])), parse_time(str(series['END DATE/TIME'])), series['OPERATOR'])
 
 def parse_time(time):
     if time == 'nan':
